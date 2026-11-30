@@ -87,26 +87,20 @@ def stage1(cfg, job_dir):
         )
         say(f"同帧去重：{before} → {len(detections)}")
 
-    if p.get("tracker") == "none":
-        for index, det in enumerate(detections, start=1):
-            det.track_id = index
-        links_made = 0
-    else:
-        rp.assign_tracks_motion(
-            detections,
-            max_distance_px=float(p["max_track_distance"]),
-            max_gap=int(p["max_track_gap"]),
-            max_size_ratio=float(p["max_size_ratio"]),
-            max_color_distance=float(p["max_color_distance"]),
-        )
-        links_made = rp.link_tracks_across_gaps(
-            detections,
-            max_gap=int(p["max_track_gap"]),
-            max_link_distance_px=float(p["max_gap_link_distance"]),
-            max_size_ratio=float(p["max_size_ratio"]),
-            max_color_distance=float(p["max_color_distance"]),
-        )
-        say(f"断帧重连：{links_made} 处")
+    from particle_sequence import segment_frames, assign_segment_tracks
+    metadata_path = images_dir / "sequence_metadata.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.is_file() else {}
+    sparse = metadata.get("sequence_kind") == "annotated_sparse_subset"
+    segments = segment_frames(image_paths, sparse)
+    discontinuous = sparse or len(segments) > 1
+    links_made = assign_segment_tracks(rp, detections, segments, p)
+    if discontinuous:
+        p = dict(p, micro_enabled=False)
+        say(f"非连续输入：分为 {len(segments)} 段，缺帧处不关联；保留逐帧特征，停用微爆候选和时间速度推断")
+    (out_dir / "sequence_summary.json").write_text(json.dumps({
+        "sequence_contiguous": not discontinuous, "segments": segments,
+        "micro_enabled": bool(p.get("micro_enabled", True)),
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
 
     masks_payload = em.build_masks_payload(detections)
     (out_dir / "masks.json").write_text(
@@ -123,6 +117,10 @@ def stage1(cfg, job_dir):
         track_fit_degree=int(p["track_fit_degree"]),
         use_fitted_for_speed=bool(p["use_fitted_for_speed"]),
     )
+    if discontinuous:
+        for column in df.columns:
+            if "speed" in column or column.endswith("_s") or column in ("vx_px_s", "vy_px_s"):
+                df[column] = float("nan")
     df = rp.add_track_quality_columns(df, min_real_points=int(p["min_track_real_points"]))
     df.to_csv(out_dir / "result.csv", index=False, encoding="utf-8-sig")
     df.to_excel(out_dir / "result.xlsx", index=False)
@@ -178,6 +176,8 @@ FLAME_FIELDS = (
 
 
 def stage2(cfg, job_dir):
+    if not (Path(job_dir) / "stage1" / "result.csv").is_file():
+        raise RuntimeError("请先完成颗粒追踪，再执行火焰分割")
     if cfg["params"].get("flame_backend", "yolo") == "yolo":
         from flame_yolo import run
         result = run(cfg, job_dir)

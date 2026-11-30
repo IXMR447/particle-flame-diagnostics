@@ -477,7 +477,8 @@ $("#savePreset").onclick = async () => {
 /* ------------------------------------------------------------------ 运行 */
 
 function selectedStages() {
-  return $$(".stages input:checked").map((input) => input.value);
+  const stages = $$(".stages input:checked").map((input) => input.value);
+  return stages.includes("2") ? ["1", "2"] : stages;
 }
 
 function updateRunHint() {
@@ -486,7 +487,7 @@ function updateRunHint() {
   const missing = [];
   if (stages.includes("1") && !$("#weightsYolo").value) missing.push("YOLO 权重");
   if (stages.includes("2") && !$("#weightsFlame").value) missing.push("火焰分割权重");
-  hint.textContent = missing.length ? `还需要：${missing.join("、")}` : "";
+  hint.textContent = missing.length ? `还需要：${missing.join("、")}` : stages.includes("2") ? "按顺序执行：颗粒追踪 → 火焰分割（本次重新生成颗粒结果）" : "";
 }
 
 $$(".stages input").forEach((input) => (input.onchange = updateRunHint));
@@ -729,7 +730,7 @@ function renderEvaluation(data) {
   // 1. 数据完整性审计
   if (!s2 || !s2.available) {
     parts.push(`<div class="eval-card"><h3>数据完整性审计</h3>
-      <div class="eval-empty">该任务还没有阶段 2（火焰分割）的输出，无法审计。</div></div>`);
+      <div class="eval-empty">该任务还没有 02 · 火焰分割的输出，无法审计。</div></div>`);
   } else {
     const ok = s2.missing_count === 0;
     parts.push(`
@@ -751,7 +752,7 @@ function renderEvaluation(data) {
   // 2. 轨迹质量分布
   if (!s1 || !s1.available) {
     parts.push(`<div class="eval-card"><h3>轨迹质量分布</h3>
-      <div class="eval-empty">该任务还没有阶段 1（检测与追踪）的输出。</div></div>`);
+      <div class="eval-empty">该任务还没有 01 · 颗粒追踪的输出。</div></div>`);
   } else {
     const counts = s1.quality_counts || {};
     const total = s1.track_count || 0;
@@ -927,7 +928,7 @@ function renderJobs() {
 }
 
 function statusText(job) {
-  const map = { queued: "排队", running: `运行中 ${job.stage_current ? "阶段 " + job.stage_current : ""}`, done: "完成", failed: "失败", cancelled: "已停止" };
+  const map = { queued: "排队", running: `运行中 ${job.stage_current ? executionStageLabel(job.stage_current) : ""}`, done: "完成", failed: "失败", cancelled: "已停止" };
   return map[job.status] || job.status;
 }
 
@@ -970,12 +971,10 @@ function stageStatus(job, stageId) {
   return index < currentIndex ? "done" : "skipped";
 }
 
-const STAGE_TITLES = { "1": "检测与追踪", "2": "火焰与对应", "3": "耦合分析" };
-
 function renderStageTrack(job) {
   $("#stageTrack").innerHTML = (job.stages || []).map((id) => {
     const status = stageStatus(job, id);
-    return `<span class="stage-chip ${status}"><span class="idx">${id}</span>${STAGE_TITLES[id] || "阶段" + id}</span>`;
+    return `<span class="stage-chip ${status}">${executionStageLabel(id)}</span>`;
   }).join("");
 }
 
@@ -984,7 +983,7 @@ function renderStageStats(job) {
   const cards = [];
   const s1 = summary["1"];
   if (s1) {
-    cards.push(`<div class="stage-stat"><div class="title">阶段 1 · 检测与追踪</div><dl>
+    cards.push(`<div class="stage-stat"><div class="title">${executionStageLabel("1")}</div><dl>
       <dt>处理帧数</dt><dd>${s1.frames}</dd>
       <dt>检测实例</dt><dd>${s1.detections}</dd>
       <dt>有效轨迹</dt><dd>${s1.tracks}</dd>
@@ -994,9 +993,9 @@ function renderStageStats(job) {
   }
   const s2 = summary["2"];
   if (s2) {
-    cards.push(`<div class="stage-stat"><div class="title">阶段 2 · 火焰与对应</div><dl>
-      <dt>对应表行数</dt><dd>${s2.correspondence_rows}</dd>
-      <dt>有火焰行</dt><dd>${s2.rows_with_flame}</dd>
+    cards.push(`<div class="stage-stat"><div class="title">${executionStageLabel("2")}</div><dl>
+      <dt>火焰实例</dt><dd>${s2.detections ?? s2.correspondence_rows ?? "—"}</dd>
+      <dt>火焰轨迹</dt><dd>${s2.tracks ?? "—"}</dd>
       <dt>覆盖帧数</dt><dd>${s2.frames}</dd>
       <dt>最大火焰面积</dt><dd>${s2.max_flame_area} px²</dd>
     </dl></div>`);
@@ -1005,14 +1004,14 @@ function renderStageStats(job) {
   if (s3 && s3.states) {
     const rows = Object.entries(s3.states)
       .map(([name, count]) => `<dt>${escapeHtml(name)}</dt><dd>${count} 帧</dd>`).join("");
-    cards.push(`<div class="stage-stat"><div class="title">阶段 3 · 燃烧状态</div><dl>${rows}</dl></div>`);
+    cards.push(`<div class="stage-stat"><div class="title">${executionStageLabel("3")}</div><dl>${rows}</dl></div>`);
   }
   $("#stageStats").innerHTML = cards.join("");
 }
 
 function renderJobHeader(job) {
-  $("#jobTitle").textContent = `${job.dataset} · ${job.stages.map((s) => "阶段" + s).join(" → ")}`;
-  $("#jobMeta").textContent = `#${job.id} · ${statusText(job)}` + (job.error ? ` · ${job.error}` : "");
+  $("#jobTitle").textContent = `${job.name || job.dataset} · ${job.stages.map(executionStageLabel).join(" → ")}`;
+  $("#jobMeta").textContent = `运行任务 ${job.id} · ${statusText(job)}` + (job.error ? ` · ${job.error}` : "");
   $("#cancelBtn").disabled = !(job.status === "running" || job.status === "queued");
   $("#deleteBtn").disabled = job.status === "running";
   $("#reuseBtn").disabled = !job.params;

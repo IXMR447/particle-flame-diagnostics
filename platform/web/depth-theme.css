@@ -320,6 +320,21 @@ button img,.icon-button img {width:26px;height:26px;flex-shrink:0}
 .seq-controls button {min-width:38px;min-height:38px}
 .log {line-height:1.7}
 .deepseek-panel .deepseek-report {white-space:normal;max-height:none;padding:28px;margin-top:12px;overflow:visible}
+.workflow-number {display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;border-radius:9px;background:#557de529;color:#aac4ff;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;flex-shrink:0}
+.nav-workflow-toggle {width:100%;border:0;background:transparent;text-align:left;box-shadow:none;cursor:pointer;padding:18px 14px 12px;border-radius:10px}
+.nav-fold-chevron {display:inline-flex;align-items:center;justify-content:center;margin-left:auto;min-width:22px;color:#c1c8d4;font-size:22px;transition:transform .24s cubic-bezier(.22,1,.36,1)}
+.nav-workflow-toggle>.nav-fold-chevron {display:inline-flex;font-size:22px;color:#c1c8d4;letter-spacing:0}
+[data-nav-fold][aria-expanded="true"]>.nav-fold-chevron {transform:rotate(180deg)}
+[data-nav-fold]:focus-visible {outline:2px solid #85acff;outline-offset:2px}
+.nav-workflow-toggle:hover {background:#ffffff09;color:#fff}
+#workflowFolders {margin-left:5px}
+@media(prefers-reduced-motion:reduce) {.nav-fold-chevron {transition:none}}
+.workflow-overview {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 24px;padding:16px;background:#303238;border-radius:14px}
+.workflow-preparation {font-size:14px;color:#b8bdc7;padding:8px}
+.workflow-overview-step {display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:0;border-radius:10px;background:#ffffff08;color:#dce1eb;font-size:16px;box-shadow:none}
+.workflow-overview-step.current {background:#4f83ff2b;color:#fff;box-shadow:inset 0 -3px #7ca3ff}
+.workflow-overview-step:hover {background:#ffffff14}
+@media(max-width:600px) {.workflow-overview {display:grid;grid-template-columns:1fr 1fr;padding:12px;gap:8px}.workflow-preparation {grid-column:1/-1}.workflow-overview-step {justify-content:flex-start;padding:10px 8px}}
 .analysis-report {max-width:1000px;margin:0 auto;color:#243e60;font-size:16px;line-height:1.95}
 .report-header {display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;padding-bottom:20px}
 .report-kicker {display:block;color:#5a7090;font-size:14px;letter-spacing:.08em;margin-bottom:5px}

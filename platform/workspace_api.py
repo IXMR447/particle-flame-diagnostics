@@ -72,6 +72,9 @@ def list_workspaces(workspaces_root):
             dataset_dir = Path(record.get("dataset_dir", ""))
             if not dataset_dir.is_dir():
                 continue
+            metadata = dataset_dir / "sequence_metadata.json"
+            record["sequence_kind"] = (json.loads(metadata.read_text(encoding="utf-8")).get("sequence_kind")
+                                       if metadata.is_file() else None)
             record["frames"] = len([p for p in dataset_dir.iterdir()
                                     if p.is_file() and p.suffix.lower() in IMAGE_EXTS])
             records.append(record)
@@ -273,13 +276,18 @@ def insights(job):
             "stage2/flame_frames.csv · 联合掩膜面积" if supervised_flames else "stage2/correspondence.csv · filename, flame_area",
             "检查前后两帧是否出现真实点火、火焰离开视野或分割误检；稳定性不能代替正确性。")
 
+    particle_sequence = job.dir / "stage1" / "sequence_summary.json"
+    particle_contiguous = (json.loads(particle_sequence.read_text(encoding="utf-8")).get("sequence_contiguous", True)
+                           if particle_sequence.is_file() else True)
+    if not particle_contiguous:
+        fps = None
     tracks = {}
     for row in track_rows:
         tid = row.get("track_id")
         if tid and str(row.get("interpolated", "")).lower() not in ("true", "1"):
             tracks.setdefault(tid, []).append(row)
     earliest = min(frame_indices.values(), default=0)
-    for tid, track in sorted(tracks.items())[:50]:
+    for tid, track in (sorted(tracks.items())[:50] if particle_contiguous else []):
         first = min(track, key=lambda r: finite_number(r.get("frame_index"), float("inf")))
         start = finite_number(first.get("frame_index"), float("inf"))
         if start <= earliest or not math.isfinite(start):
@@ -295,7 +303,7 @@ def insights(job):
             break
 
     last_index = max(frame_indices.values(), default=-1)
-    for tid, track in sorted(tracks.items())[:50]:
+    for tid, track in (sorted(tracks.items())[:50] if particle_contiguous else []):
         track = sorted(track, key=lambda row: finite_number(row.get("frame_index"), -1))
         if len(track) < 2:
             continue

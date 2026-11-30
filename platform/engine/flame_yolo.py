@@ -142,7 +142,7 @@ def run(cfg, job_dir):
                    frames=len(images), detections=len(instances), tracks=len(tracks),
                    empty_frames=sum(not r["has_flame"] for r in frame_rows),
                    max_flame_area=max(r["flame_area"] for r in frame_rows),
-                   sequence_contiguous=not breaks, sequence_breaks=breaks,
+                   sequence_contiguous=not breaks and metadata.get("sequence_kind") != "annotated_sparse_subset", sequence_breaks=breaks,
                    particle_association=False, training_overlap=metadata.get("training_overlap", False),
                    validation_kind="运行验证，非独立精度评估", input_metadata=metadata,
                    mask_format="uint16; frame-local instance labels; 0=background",

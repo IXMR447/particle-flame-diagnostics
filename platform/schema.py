@@ -274,9 +274,9 @@ PRESETS = {
 }
 
 STAGES = {
-    "1": {"title": "颗粒检测与追踪", "module": "01_颗粒检测与追踪"},
-    "2": {"title": "火焰分割与追踪", "module": "YOLO-seg + ByteTrack"},
-    "3": {"title": "耦合分析", "module": "03_耦合分析"},
+    "1": {"title": "01 · 颗粒追踪", "module": "01_颗粒检测与追踪"},
+    "2": {"title": "02 · 火焰分割", "module": "YOLO-seg + ByteTrack"},
+    "3": {"title": "历史耦合分析（未启用）", "module": "03_耦合分析"},
 }
 
 

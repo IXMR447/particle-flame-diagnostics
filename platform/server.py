@@ -319,7 +319,8 @@ def stream_process(job, cmd):
                 job.stage_line = ""
                 if job.stage_current in job.stages:
                     job.stage_index = job.stages.index(job.stage_current)
-                job.append(f"\n===== 阶段 {job.stage_current} =====\n")
+                stage_title = schema.STAGES.get(job.stage_current, {}).get("title", "未知执行阶段")
+                job.append(f"\n===== {stage_title} =====\n")
                 continue
             if line.startswith("@@PROGRESS"):
                 parts = line.split()
@@ -397,10 +398,17 @@ def run_evaluate(job, force=False):
     return data
 
 
+def normalize_stages(values):
+    selected = {str(value) for value in values}
+    if not selected or selected - {"1", "2"}:
+        raise ValueError("请选择颗粒追踪或颗粒追踪后火焰分割；粒火耦合尚未验证")
+    return ["1", "2"] if "2" in selected else ["1"]
+
+
 def start_job(payload):
     workspace_id = str(payload.get("workspace_id") or "")
     dataset = str(payload.get("dataset") or "")
-    stages = [str(s) for s in payload.get("stages") or ["1"]]
+    stages = normalize_stages(payload.get("stages") or ["1"])
     params = schema.coerce(payload.get("params") or {})
 
     if workspace_id:
@@ -413,11 +421,11 @@ def start_job(payload):
         raise ValueError(f"工作空间输入不存在：{dataset}")
     sequence_file = dataset_path / "sequence_metadata.json"
     sequence_info = json.loads(sequence_file.read_text(encoding="utf-8")) if sequence_file.is_file() else {}
-    if "1" in stages and sequence_info.get("sequence_kind") == "annotated_sparse_subset":
-        raise ValueError("该工作空间是非连续火焰标注抽样，不能用于颗粒微爆连续追踪；请选择火焰分析或导入完整原始序列")
+    if sequence_info.get("sequence_kind") == "annotated_sparse_subset":
+        params["micro_enabled"] = False
 
     if "1" in stages and not params.get("weights_yolo"):
-        raise ValueError("阶段 1 需要 YOLO-seg 权重，请在工作流上方选择或上传")
+        raise ValueError("01 · 颗粒追踪需要颗粒 YOLO-seg 权重，请在上方选择或上传")
     if "2" in stages and not params.get("weights_flame"):
         raise ValueError("火焰分析需要火焰专用 YOLO 分割权重，请在上方选择或上传")
     if "3" in stages:
@@ -641,6 +649,7 @@ class Handler(BaseHTTPRequestHandler):
                     "name": item["dataset"], "display_name": item["name"],
                     "path": item["dataset_dir"], "frames": item["frames"],
                     "has_thumb": bool(item["frames"]), "workspace_id": item["id"],
+                    "sequence_kind": item.get("sequence_kind"),
                 } for item in workspaces],
                 "models": list_models(),
                 "presets": self.list_presets(),

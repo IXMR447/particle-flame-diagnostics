@@ -17,28 +17,38 @@
   <button data-route="home" class="nav-link active"><img src="icons/home.svg" alt="">主页 <span class="nav-en">Index</span></button>
   <button data-route="workspaces" class="nav-link"><img src="icons/folder.svg" alt="">工作空间管理 <span class="nav-en">Projects</span></button>
   <button data-route="import" class="nav-link"><img src="icons/upload.svg" alt="">导入实验数据</button>
-  <div class="nav-section"><img src="icons/workflow.svg" alt="">工作流 <span>WORKFLOW</span></div>
+  <button class="nav-section nav-workflow-toggle" data-nav-fold="workflowFolders" data-nav-title="工作流" aria-controls="workflowFolders" aria-expanded="false"><img src="icons/workflow.svg" alt="">工作流<span class="nav-fold-chevron" aria-hidden="true">⌄</span></button>
+  <div id="workflowFolders" hidden>
   <div class="nav-stage">
-    <button data-route="stage1" class="nav-link nav-stage-title">颗粒追踪</button>
-    <div id="stageProjects1" class="nav-stage-projects"><span class="nav-project-empty">暂无阶段项目</span></div>
+    <button class="nav-link nav-stage-title" data-workflow-route="stage1" data-nav-fold="stageProjects1" data-nav-title="颗粒追踪项目" aria-controls="stageProjects1" aria-expanded="false"><span class="workflow-number">01</span>颗粒追踪<span class="nav-fold-chevron" aria-hidden="true">⌄</span></button>
+    <div id="stageProjects1" class="nav-stage-projects" hidden><span class="nav-project-empty">暂无工作空间</span></div>
   </div>
   <div class="nav-stage">
-    <button data-route="stage2" class="nav-link nav-stage-title">火焰分割与追踪</button>
-    <div id="stageProjects2" class="nav-stage-projects"><span class="nav-project-empty">暂无阶段项目</span></div>
+    <button class="nav-link nav-stage-title" data-workflow-route="stage2" data-nav-fold="stageProjects2" data-nav-title="火焰分割项目" aria-controls="stageProjects2" aria-expanded="false"><span class="workflow-number">02</span>火焰分割<span class="nav-fold-chevron" aria-hidden="true">⌄</span></button>
+    <div id="stageProjects2" class="nav-stage-projects" hidden><span class="nav-project-empty">暂无工作空间</span></div>
   </div>
   <div class="nav-stage">
-    <button data-route="stage3" class="nav-link nav-stage-title"><span class="nav-step">03</span>第三阶段 · 耦合诊断</button>
+    <button data-route="stage3" class="nav-link nav-stage-title">历史耦合分析（未启用）</button>
     <div id="stageProjects3" class="nav-stage-projects"><span class="nav-project-empty">暂无阶段项目</span></div>
   </div>
+  <div class="nav-stage">
+    <button class="nav-link nav-stage-title" data-workflow-route="ai" data-nav-fold="stageProjectsai" data-nav-title="证据分析项目" aria-controls="stageProjectsai" aria-expanded="false"><span class="workflow-number">03</span>证据分析<span class="nav-fold-chevron" aria-hidden="true">⌄</span></button>
+    <div id="stageProjectsai" class="nav-stage-projects" hidden></div>
+  </div>
+  <div class="nav-stage">
+    <button class="nav-link nav-stage-title" data-workflow-route="review" data-nav-fold="stageProjectsreview" data-nav-title="人工核验项目" aria-controls="stageProjectsreview" aria-expanded="false"><span class="workflow-number">04</span>人工核验<span class="nav-fold-chevron" aria-hidden="true">⌄</span></button>
+    <div id="stageProjectsreview" class="nav-stage-projects" hidden></div>
+  </div>
+  </div>
+  <div class="nav-section">结果与记录</div>
   <button data-route="results" class="nav-link"><img src="icons/chart.svg" alt="">数据分析结果</button>
   <button data-route="media" class="nav-link nav-sub"><img src="icons/video.svg" alt="">结果视频</button>
-  <button data-route="ai" class="nav-link"><img src="icons/ai.svg" alt="">智能证据分析</button>
-  <button data-route="review" class="nav-link nav-sub"><img src="icons/review.svg" alt="">纠错与人工核验</button>
   <div class="nav-bottom"><span class="local-dot"></span>本地研究空间<small>人工智能与能源 · 竞赛展示平台</small></div>
 </aside>
 <div class="app-main">
 <div class="workspace-bar"><button id="menuToggle" class="icon-button" aria-label="展开或收起导航"><img src="icons/menu.svg" alt=""></button><div class="breadcrumb">工作空间 <span>/</span> <strong id="routeCrumb">主页</strong></div><span class="workspace-label">金属颗粒与气相燃烧智能分析</span><span class="workspace-avatar">研</span></div>
 <div class="page-heading"><div><p id="pageEyebrow" class="eyebrow"></p><h1 id="pageTitle">金属颗粒与气相燃烧智能分析</h1><p id="pageDescription">从高速燃烧影像出发，连接双目标分割、跨帧测量与事件证据核验。</p></div><button class="primary" data-route="import">新建分析 <span aria-hidden="true">＋</span></button></div>
+<nav id="workflowOverview" class="workflow-overview" aria-label="分析流程顺序"></nav>
 <header class="topbar config-models">
   <div class="brand">
     <div class="mark">AI</div>
@@ -77,11 +87,11 @@
     </section>
 
     <section>
-      <h2>执行阶段</h2>
+      <h2>本次自动执行</h2>
       <div class="stages">
-        <label><input type="checkbox" value="1" checked><span>颗粒特征 · 追踪 · 微爆候选</span></label>
-        <label><input type="checkbox" value="2"><span>火焰分割 · 独立追踪</span></label>
-        <label hidden><input type="checkbox" value="3"><span>3 · 耦合分析</span></label>
+        <label><input type="checkbox" value="1" checked><span>01 · 颗粒追踪</span></label>
+        <label><input type="checkbox" value="2"><span>02 · 火焰分割</span></label>
+        <label hidden><input type="checkbox" value="3"><span>历史耦合分析（未启用）</span></label>
       </div>
     </section>
 
@@ -104,7 +114,7 @@
         <button data-route="stage1" class="workflow-card"><div class="workflow-card-top"><img src="icons/particle.svg" alt=""></div><h3>颗粒分割与跨帧测量</h3><p>YOLO-seg 提取颗粒实例，多线索关联身份，输出尺寸、形态和运动轨迹。</p><span class="card-link">颗粒分析 <span>↗</span></span></button>
         <button data-route="stage2" class="workflow-card"><div class="workflow-card-top"><img src="icons/flame.svg" alt=""></div><h3>火焰分割与跨帧追踪</h3><p>YOLO11n-seg 提取火焰实例，ByteTrack 关联连续帧，保留面积与轮廓。</p><span class="card-link">火焰分析 <span>↗</span></span></button>
         <button data-route="ai" class="workflow-card"><div class="workflow-card-top"><img src="icons/ai.svg" alt=""></div><h3>事件筛查与证据分析</h3><p>筛查微爆候选和可见变化，基于结构化结果向 DeepSeek 提问，逐帧核验。</p><span class="card-link">智能证据分析 <span>↗</span></span></button>
-        <button data-route="media" class="workflow-card"><div class="workflow-card-top"><img src="icons/video.svg" alt=""></div><h3>可视化与数据导出</h3><p>回看叠加视频，浏览实例掩膜和特征表，结合参数、日志与人工记录复核结果。</p><span class="card-link">结果视频 <span>↗</span></span></button>
+        <button data-route="review" class="workflow-card"><div class="workflow-card-top"><img src="icons/review.svg" alt=""></div><h3>人工核验</h3><p>回到关键帧核对候选，记录人工判断、误报原因与修改建议。</p><span class="card-link">进入人工核验 <span>↗</span></span></button>
       </div>
       <div class="home-bottom-grid"><section class="surface"><div class="section-heading"><h2>最近分析</h2><button class="text-button" data-route="jobs">全部任务 ↗</button></div><div id="recentJobs"></div></section><section class="ai-entry"><div class="ai-entry-icon"><img src="icons/ai.svg" alt=""></div><h2>就具体帧与对象提问，<br>沿测量证据核查。</h2><p>DeepSeek 解读任务中的帧号、对象 ID、测量结果与核验备注，给出解释和替代原因。原始预测保留，物理判断由人工确认。</p><button class="text-button" data-route="ai">打开智能证据分析 <span>→</span></button></section></div>
     </div>
@@ -235,6 +245,7 @@
 </div>
 
 <div id="toast" class="toast"></div>
+<script src="workflow.js"></script>
 <script src="app.js"></script>
 <script src="report-format.js"></script>
 <script src="workspace.js"></script>

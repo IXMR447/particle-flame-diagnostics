@@ -5,7 +5,7 @@ const ROUTES = {
   import: ["新建工作空间", "WORKFLOW / INPUT", "每一次分析，从可靠的数据开始。", "导入本次实验的高速图像序列，并创建独立工作空间。"],
   stage1: ["颗粒分析", "WORKFLOW / PARTICLE", "颗粒特征与微爆候选分析", "测量尺寸、圆度与速度，关联颗粒身份，筛查母颗粒消失后的局部新生颗粒。"],
   stage2: ["火焰分析", "", "火焰分割与追踪", "专用 YOLO 分割模型提取火焰，ByteTrack 关联连续帧；火焰 F ID 与颗粒 P ID 独立。"],
-  stage3: ["第三阶段", "WORKFLOW / COUPLING", "两相耦合诊断", "观察颗粒与火焰的尺度演化、动态关联和时间滞后。"],
+  stage3: ["历史耦合分析（未启用）", "", "历史耦合分析（未启用）", "当前未验证粒火一一对应，使用颗粒追踪和火焰分割流程。"],
   results: ["数据分析结果", "ANALYSIS / RESULTS", "让分析结果可见，也可追溯。", "浏览产物与帧序列，在实验对比中检查每一处变化。"],
   eval: ["质量评估", "ANALYSIS / QUALITY", "从运行完成，到结果可信。", "检查数据完整性、轨迹质量与火焰稳定性；有标注时提供独立精度评估。"],
   compare: ["实验对比", "ANALYSIS / COMPARE", "在同一帧中，找到差异。", "同步浏览两次任务，核对参数变化与实际结果。"],
@@ -27,9 +27,59 @@ let analysisJobId = null;
 let selectedVideos = [];
 let mergePoll = null;
 
+function setNavExpanded(button, expanded, animate = false) {
+  const panel = document.getElementById(button.dataset.navFold);
+  if (!panel) return;
+  const startHeight = panel.hidden ? 0 : panel.getBoundingClientRect().height;
+  const startOpacity = panel.hidden ? 0 : Number(getComputedStyle(panel).opacity);
+  panel._foldAnimation?.cancel();
+  panel._foldAnimation = null;
+  button.setAttribute("aria-expanded", String(expanded));
+  button.setAttribute("aria-label", `${expanded ? "收起" : "展开"}${button.dataset.navTitle}`);
+  panel.inert = !expanded;
+  panel.setAttribute("aria-hidden", String(!expanded));
+  if (!animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    panel.hidden = !expanded;
+    panel.style.removeProperty("overflow");
+    return;
+  }
+  panel.hidden = false;
+  const endHeight = expanded ? panel.scrollHeight : 0;
+  panel.style.overflow = "hidden";
+  const animation = panel.animate([
+    {height: `${startHeight}px`, opacity: startOpacity},
+    {height: `${endHeight}px`, opacity: expanded ? 1 : 0},
+  ], {duration: 240, easing: "cubic-bezier(.22,1,.36,1)", fill: "both"});
+  panel._foldAnimation = animation;
+  animation.finished.then(() => {
+    if (panel._foldAnimation !== animation) return;
+    panel.hidden = !expanded;
+    animation.cancel();
+    panel._foldAnimation = null;
+    panel.style.removeProperty("overflow");
+  }).catch(() => {});
+}
+$$("[data-nav-fold]").forEach(button => {
+  let expanded = false;
+  try { expanded = localStorage.getItem(`navExpanded:${button.dataset.navFold}`) === "true"; } catch (_) {}
+  setNavExpanded(button, expanded);
+  button.onclick = () => {
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    setNavExpanded(button, expanded, true);
+    try { localStorage.setItem(`navExpanded:${button.dataset.navFold}`, String(expanded)); } catch (_) {}
+  };
+});
+
 function isStage(route) { return Boolean(STAGE_GROUPS[route]); }
 function applyStageFilter() {
   if (!isStage(activeRoute)) return;
+  const workspace = (state.datasets || []).find(item => item.workspace_id === state.currentWorkspace);
+  const sparse = workspace?.sequence_kind === "annotated_sparse_subset";
+  const micro = $("#param-micro_enabled");
+  if (micro) {
+    micro.disabled = sparse;
+    micro.checked = sparse ? false : Boolean(state.values.micro_enabled);
+  }
   $$("#paramGroups .group").forEach(group => {
     if (!STAGE_GROUPS[activeRoute].includes(group.dataset.groupId)) group.hidden = true;
     else group.hidden = false;
@@ -40,14 +90,22 @@ new MutationObserver(applyStageFilter).observe($("#paramGroups"), {childList: tr
 function applyRouteChrome(route) {
   const info = ROUTES[route] || ROUTES.home;
   activeRoute = route;
+  $("#workflowOverview").hidden = !["home", "stage1", "stage2", "ai", "review"].includes(route);
+  $("#workflowOverview").innerHTML = `<span class="workflow-preparation">准备：导入数据</span>` + WORKFLOW_STEPS.map(step =>
+    `<button data-route="${step.route}" class="workflow-overview-step ${step.route === route ? "current" : ""}" ${step.route === route ? 'aria-current="step"' : ""}><span class="workflow-number">${step.number}</span>${step.title}</button>`).join("");
   document.body.classList.toggle("workflow-view", isStage(route));
-  $("#routeCrumb").textContent = info[0];
+  $("#routeCrumb").textContent = workflowLabel(route) || info[0];
   $("#pageEyebrow").textContent = info[1];
-  $("#pageTitle").textContent = info[2];
+  $("#pageTitle").textContent = workflowLabel(route) || info[2];
+  $$(".workflow-card[data-route]").forEach(card => {
+    const label = workflowLabel(card.dataset.route);
+    if (label) card.querySelector("h3").textContent = label;
+  });
   $("#pageDescription").textContent = info[3];
-  document.title = `${info[0]} · 焰析`;
-  $$(".app-nav [data-route]").forEach(button => {
-    const match = button.dataset.route === route || (["jobs", "eval", "compare"].includes(route) && button.dataset.route === "results");
+  document.title = `${workflowLabel(route) || info[0]} · 焰析`;
+  $$(".app-nav [data-route], .app-nav [data-workflow-route]").forEach(button => {
+    const target = button.dataset.route || button.dataset.workflowRoute;
+    const match = target === route || (["jobs", "eval", "compare"].includes(route) && target === "results");
     button.classList.toggle("active", match);
     if (match) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
   });
@@ -57,12 +115,15 @@ function applyRouteChrome(route) {
   $("#stageContext").hidden = !isStage(route);
   if (isStage(route)) {
     $("#stageKicker").textContent = info[1];
-    $("#stageContextTitle").textContent = info[2];
+    $("#stageContextTitle").textContent = workflowLabel(route);
     $("#stageContextDescription").textContent = route === "stage1"
-      ? "感知与测量：YOLO-seg 输出实例掩膜；中心距离、面积比、颜色与 IoU 综合关联跨帧身份。面积和尺寸为图像投影量，物理单位依赖标定。"
-      : "感知与测量：YOLO11n-seg 输出火焰实例，ByteTrack 追踪连续帧。当前 F ID 为火焰独立身份；新流程尚未验证一对一粒火绑定，不能据此输出逐颗粒耦合结论。";
+      ? "01 颗粒追踪：输出实例轮廓、颗粒特征与身份轨迹；完成后进入 02 火焰分割。物理单位依赖标定。"
+      : "02 火焰分割：先重新执行 01 颗粒追踪，再提取火焰轮廓；完成后进入 03 证据分析。P ID 与 F ID 独立，不表示粒火绑定。";
     const workspace = (state.datasets || []).find(item => item.workspace_id === state.currentWorkspace);
     $("#stageWorkspaceChip").textContent = workspace ? workspace.display_name : "未选择工作空间";
+    if (workspace?.sequence_kind === "annotated_sparse_subset") {
+      $("#stageContextDescription").textContent += " 当前输入为非连续抽样：保留逐帧特征，缺帧处重置追踪，停用微爆及时间速度推断。";
+    }
     applyStageFilter();
   }
   history.replaceState(null, "", `#${route}`);
@@ -78,7 +139,7 @@ function navigateWorkspace(route) {
   if (!ROUTES[route]) route = "home";
   activeRoute = route;
   if (isStage(route)) {
-    $$(".stages input").forEach(input => input.checked = input.value === (route === "stage2" ? "2" : "1"));
+    $$(".stages input").forEach(input => input.checked = input.value === "1" || (route === "stage2" && input.value === "2"));
     updateRunHint();
     state.openGroups = new Set(STAGE_GROUPS[route]);
     // Coupling has no basic parameters in the legacy form; reveal its actual controls.
@@ -106,7 +167,8 @@ document.addEventListener("click", async event => {
   if (!button) return;
   event.preventDefault();
   await window.selectStageProject(button.dataset.workspaceId, button.dataset.jobId);
-  navigateWorkspace(`stage${button.dataset.stageProject}`);
+  const target = button.dataset.stageProject;
+  navigateWorkspace(["ai", "review"].includes(target) ? target : `stage${target}`);
   window.refreshWorkspace();
 });
 $("#menuToggle").onclick = () => document.body.classList.toggle("nav-open");
@@ -123,25 +185,25 @@ window.refreshWorkspace = function() {
   const stats = [["folder", datasets.length, "实验工作空间", "个", "原始输入与结果独立保存"], ["particle", frameCount.toLocaleString(), "实验输入影像", "帧", "样本用途以数据来源为准"], ["chart", finished, "当前空间已完成", "次", `共 ${state.jobs.length} 次分析任务`], ["ai", "2", "已接入视觉模型", "类", "颗粒分割与火焰分割"]];
   $("#homeStats").innerHTML = stats.map(([icon,value,label,unit,note]) => `<div class="overview-stat"><span class="stat-icon"><img src="icons/${icon}.svg" alt=""></span><div><div class="stat-label">${label}</div><div class="stat-number">${value}<span class="stat-suffix">${unit}</span></div><div class="stat-note">${note}</div></div></div>`).join("");
   const chosen = datasets.find(ds => ds.workspace_id === state.currentWorkspace) || datasets[0];
-  if (isStage(activeRoute)) $("#stageWorkspaceChip").textContent = chosen ? chosen.display_name : "未选择工作空间";
+  if (isStage(activeRoute)) applyRouteChrome(activeRoute);
   $("#heroImage").hidden = !chosen;
   $("#heroNoImage").hidden = Boolean(chosen);
   if (chosen) { $("#heroImage").src = `/workspace-thumb/${encodeURIComponent(chosen.workspace_id)}`; $("#heroDataset").textContent = `${chosen.display_name} / ${chosen.frames} 帧`; }
   $("#recentJobs").innerHTML = state.jobs.length ? state.jobs.slice(0, 4).map(job => `<div class="recent-job"><button data-job-open="${escapeHtml(job.id)}">${escapeHtml(job.name)}<small>${new Date(job.created * 1000).toLocaleString("zh-CN")} · 当前工作空间</small></button><span class="job-status">${escapeHtml(statusText(job))}</span></div>`).join("") : `<div class="empty-state"><img src="icons/folder.svg" alt=""><h3>还没有分析任务</h3><p>从当前工作空间开始，建立第一条分析记录。</p><button class="text-button" data-route="stage1">进入工作流 →</button></div>`;
   $$("[data-job-open]").forEach(b => b.onclick = () => {navigateWorkspace("jobs"); selectJob(b.dataset.jobOpen);});
-  [1, 2, 3].forEach(stage => {
+  [1, 2, 3, "ai", "review"].forEach(stage => {
     const holder = $(`#stageProjects${stage}`);
     const latestByWorkspace = new Map();
     (state.allJobs || []).forEach(job => {
-      if (!job.workspace_id || !(job.stages || []).includes(String(stage)) || latestByWorkspace.has(job.workspace_id)) return;
+      if (!job.workspace_id || (!["ai", "review"].includes(stage) && !(job.stages || []).includes(String(stage))) || latestByWorkspace.has(job.workspace_id)) return;
       latestByWorkspace.set(job.workspace_id, job);
     });
-    const projects = Array.from(latestByWorkspace.values()).map(job => {
-      const workspace = datasets.find(item => item.workspace_id === job.workspace_id);
-      if (!workspace) return "";
-      const active = activeRoute === `stage${stage}` && state.currentWorkspace === job.workspace_id;
-      return `<button class="nav-stage-project ${job.status} ${active ? "active" : ""}" data-stage-project="${stage}" data-workspace-id="${escapeHtml(job.workspace_id)}" data-job-id="${escapeHtml(job.id)}" title="${escapeHtml(statusText(job))}">
-        <span class="nav-project-mark"></span><span class="nav-project-name">${escapeHtml(workspace.display_name || job.name)}</span><small>${workspace.frames}</small>
+    const projects = (stage === 3 ? [] : datasets).map(workspace => {
+      const job = latestByWorkspace.get(workspace.workspace_id);
+      const route = ["ai", "review"].includes(stage) ? stage : `stage${stage}`;
+      const active = activeRoute === route && state.currentWorkspace === workspace.workspace_id;
+      return `<button class="nav-stage-project ${job?.status || "empty"} ${active ? "active" : ""}" data-stage-project="${stage}" data-workspace-id="${escapeHtml(workspace.workspace_id)}" data-job-id="${escapeHtml(job?.id || "")}" title="${job ? escapeHtml(statusText(job)) : "未运行；点击进入此工作流"}">
+        <span class="nav-project-mark"></span><span class="nav-project-name">${escapeHtml(workspace.display_name || job?.name || workspace.name)}</span><small>${workspace.frames}</small>
       </button>`;
     }).filter(Boolean);
     holder.innerHTML = projects.length ? projects.join("") : '<span class="nav-project-empty">暂无阶段项目</span>';
@@ -150,7 +212,7 @@ window.refreshWorkspace = function() {
     const jobs = (state.allJobs || []).filter(job => job.workspace_id === ds.workspace_id);
     const stages = [1, 2].map(stage => {
       const job = jobs.find(item => (item.stages || []).includes(String(stage)));
-      return `<span class="workspace-stage ${job ? job.status : "empty"}">${stage === 1 ? "颗粒" : "火焰"} · ${job ? escapeHtml(statusText(job)) : "未运行"}</span>`;
+      return `<span class="workspace-stage ${job ? job.status : "empty"}">${executionStageLabel(stage)} · ${job ? escapeHtml(statusText(job)) : "未运行"}</span>`;
     }).join("");
     const created = state.workspaces.find(item => item.id === ds.workspace_id)?.created || 0;
     return `<article class="workspace-card ${state.currentWorkspace === ds.workspace_id ? "selected" : ""} ${compact ? "compact" : ""}">
