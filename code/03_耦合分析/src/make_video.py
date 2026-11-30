@@ -1,0 +1,14 @@
+# -*- coding: utf-8 -*-
+"""兼容入口: 等同于 `python src/main.py video`。"""
+
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from tailflame.video import main
+
+if __name__ == "__main__":
+    main()

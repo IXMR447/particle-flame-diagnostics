@@ -1,0 +1,6 @@
+method: full
+use_sam: true
+use_temporal_constraint: true
+use_gt_as_input: false
+dataset: 图片0
+evaluation_gt_count: 12

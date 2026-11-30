@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>金属颗粒与气相燃烧智能分析</title>
+<link rel="icon" href="icons/flame.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="workspace.css">
+<link rel="stylesheet" href="depth-theme.css">
+</head>
+<body class="particle-only">
+
+<aside class="app-nav" aria-label="主导航">
+  <a class="nav-brand" href="#home"><span class="brand-icon"><img src="icons/flame.svg" alt=""></span><span>焰析 <small>FLAME INSIGHT</small></span></a>
+  <div class="nav-caption">研究工作空间</div>
+  <button data-route="home" class="nav-link active"><img src="icons/home.svg" alt="">主页 <span class="nav-en">Index</span></button>
+  <button data-route="workspaces" class="nav-link"><img src="icons/folder.svg" alt="">工作空间管理 <span class="nav-en">Projects</span></button>
+  <button data-route="import" class="nav-link"><img src="icons/upload.svg" alt="">导入实验数据</button>
+  <div class="nav-section"><img src="icons/workflow.svg" alt="">工作流 <span>WORKFLOW</span></div>
+  <div class="nav-stage">
+    <button data-route="stage1" class="nav-link nav-stage-title">颗粒追踪</button>
+    <div id="stageProjects1" class="nav-stage-projects"><span class="nav-project-empty">暂无阶段项目</span></div>
+  </div>
+  <div class="nav-stage">
+    <button data-route="stage2" class="nav-link nav-stage-title">火焰分割与追踪</button>
+    <div id="stageProjects2" class="nav-stage-projects"><span class="nav-project-empty">暂无阶段项目</span></div>
+  </div>
+  <div class="nav-stage">
+    <button data-route="stage3" class="nav-link nav-stage-title"><span class="nav-step">03</span>第三阶段 · 耦合诊断</button>
+    <div id="stageProjects3" class="nav-stage-projects"><span class="nav-project-empty">暂无阶段项目</span></div>
+  </div>
+  <button data-route="results" class="nav-link"><img src="icons/chart.svg" alt="">数据分析结果</button>
+  <button data-route="media" class="nav-link nav-sub"><img src="icons/video.svg" alt="">结果视频</button>
+  <button data-route="ai" class="nav-link"><img src="icons/ai.svg" alt="">智能证据分析</button>
+  <button data-route="review" class="nav-link nav-sub"><img src="icons/review.svg" alt="">纠错与人工核验</button>
+  <div class="nav-bottom"><span class="local-dot"></span>本地研究空间<small>人工智能与能源 · 竞赛展示平台</small></div>
+</aside>
+<div class="app-main">
+<div class="workspace-bar"><button id="menuToggle" class="icon-button" aria-label="展开或收起导航"><img src="icons/menu.svg" alt=""></button><div class="breadcrumb">工作空间 <span>/</span> <strong id="routeCrumb">主页</strong></div><span class="workspace-label">金属颗粒与气相燃烧智能分析</span><span class="workspace-avatar">研</span></div>
+<div class="page-heading"><div><p id="pageEyebrow" class="eyebrow"></p><h1 id="pageTitle">金属颗粒与气相燃烧智能分析</h1><p id="pageDescription">从高速燃烧影像出发，连接双目标分割、跨帧测量与事件证据核验。</p></div><button class="primary" data-route="import">新建分析 <span aria-hidden="true">＋</span></button></div>
+<header class="topbar config-models">
+  <div class="brand">
+    <div class="mark">AI</div>
+    <div>
+      <h1>金属颗粒与气相燃烧智能分析</h1>
+      <p class="sub">感知层 → 测量层 → 分析层</p>
+    </div>
+  </div>
+  <div class="models">
+    <div class="model-slot flame-model-slot">
+      <span class="slot-label">火焰模型</span>
+      <select id="weightsFlame" aria-label="火焰分割模型"></select>
+      <button class="mini" data-upload="flame">上传</button>
+    </div>
+    <div class="model-slot">
+      <span class="slot-label">YOLO-seg</span>
+      <select id="weightsYolo"></select>
+      <button class="mini" data-upload="yolo">上传</button>
+    </div>
+    <div class="model-slot" hidden>
+      <span class="slot-label">SAM</span>
+      <select id="weightsSam"></select>
+      <button class="mini" data-upload="sam">上传</button>
+    </div>
+    <button id="envPill" class="pill" title="点击重新检测">环境检测中…</button>
+  </div>
+</header>
+
+<input type="file" id="fileInput" accept=".pt,.pth,.onnx" hidden>
+
+<main class="layout">
+  <aside class="sidebar workflow-config">
+    <section>
+      <h2>当前工作空间 <span id="datasetCount" class="count"></span></h2>
+      <div id="datasetList" class="list"></div>
+    </section>
+
+    <section>
+      <h2>执行阶段</h2>
+      <div class="stages">
+        <label><input type="checkbox" value="1" checked><span>颗粒特征 · 追踪 · 微爆候选</span></label>
+        <label><input type="checkbox" value="2"><span>火焰分割 · 独立追踪</span></label>
+        <label hidden><input type="checkbox" value="3"><span>3 · 耦合分析</span></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>参数预设</h2>
+      <div id="presetList" class="presets"></div>
+      <button id="savePreset" class="ghost wide">保存当前参数为预设</button>
+    </section>
+
+    <button id="runBtn" class="primary wide">开始诊断</button>
+    <p id="runHint" class="hint"></p>
+  </aside>
+
+  <section class="content">
+    <div id="tab-home" class="tab active">
+      <section class="overview-hero"><div class="hero-copy"><span class="hero-tag">金属颗粒燃烧影像 · 实验分析工作台</span><h2>提取颗粒与火焰，<br>追溯跨帧变化。</h2><p>选择实验序列，分别运行颗粒和火焰监督分割，查看形态、运动轨迹与火焰面积变化，并回到原始帧核验事件证据。</p><div class="hero-actions"><button class="primary" data-route="import">导入实验序列 <img src="icons/arrow.svg" alt=""></button><button class="text-button" data-route="results">打开分析结果 →</button></div><div class="hero-footnote">感知：双目标分割 <span>→</span> 测量：跨帧追踪 <span>→</span> 分析：证据核验</div></div><div class="hero-visual"><div class="visual-grid"></div><img id="heroImage" alt="当前工作空间的实验影像" hidden><div id="heroNoImage" class="hero-no-image"><img src="icons/flame.svg" alt="">导入后查看真实燃烧影像</div><div class="image-top-label"><span class="live-dot"></span>实验影像</div><div class="image-caption"><span id="heroDataset">未选择工作空间</span><span>工作空间输入帧</span></div></div></section>
+      <div id="homeStats" class="overview-stats" aria-live="polite"></div>
+      <div class="section-heading"><h2>分析工作流</h2><button class="text-button" data-route="workspaces">切换实验工作空间 ↗</button></div>
+      <div class="workflow-cards">
+        <button data-route="stage1" class="workflow-card"><div class="workflow-card-top"><img src="icons/particle.svg" alt=""></div><h3>颗粒分割与跨帧测量</h3><p>YOLO-seg 提取颗粒实例，多线索关联身份，输出尺寸、形态和运动轨迹。</p><span class="card-link">颗粒分析 <span>↗</span></span></button>
+        <button data-route="stage2" class="workflow-card"><div class="workflow-card-top"><img src="icons/flame.svg" alt=""></div><h3>火焰分割与跨帧追踪</h3><p>YOLO11n-seg 提取火焰实例，ByteTrack 关联连续帧，保留面积与轮廓。</p><span class="card-link">火焰分析 <span>↗</span></span></button>
+        <button data-route="ai" class="workflow-card"><div class="workflow-card-top"><img src="icons/ai.svg" alt=""></div><h3>事件筛查与证据分析</h3><p>筛查微爆候选和可见变化，基于结构化结果向 DeepSeek 提问，逐帧核验。</p><span class="card-link">智能证据分析 <span>↗</span></span></button>
+        <button data-route="media" class="workflow-card"><div class="workflow-card-top"><img src="icons/video.svg" alt=""></div><h3>可视化与数据导出</h3><p>回看叠加视频，浏览实例掩膜和特征表，结合参数、日志与人工记录复核结果。</p><span class="card-link">结果视频 <span>↗</span></span></button>
+      </div>
+      <div class="home-bottom-grid"><section class="surface"><div class="section-heading"><h2>最近分析</h2><button class="text-button" data-route="jobs">全部任务 ↗</button></div><div id="recentJobs"></div></section><section class="ai-entry"><div class="ai-entry-icon"><img src="icons/ai.svg" alt=""></div><h2>就具体帧与对象提问，<br>沿测量证据核查。</h2><p>DeepSeek 解读任务中的帧号、对象 ID、测量结果与核验备注，给出解释和替代原因。原始预测保留，物理判断由人工确认。</p><button class="text-button" data-route="ai">打开智能证据分析 <span>→</span></button></section></div>
+    </div>
+    <div id="tab-workspaces" class="tab"><div class="workspace-manager-head"><div><span class="eyebrow">EXPERIMENT PROJECTS</span><h2>按实验管理完整诊断链路</h2><p>每个工作空间拥有独立原始输入、颗粒与火焰分析输出和运行记录。训练相关样本需单独标识，不能充当独立测试集。</p></div><button class="primary" data-route="import">新建工作空间 ＋</button></div><div id="workspaceGrid" class="workspace-grid"></div></div>
+    <div id="tab-import" class="tab"><div class="import-grid"><section class="surface"><div class="section-heading"><h2>新建实验工作空间</h2><span class="soft-chip">ZIP 数据包</span></div><label class="workspace-name-field">工作空间名称<input id="workspaceName" type="text" maxlength="70" placeholder="例如：工况 A · 低氧燃烧"></label><label class="drop-zone" id="dropZone" for="datasetUpload"><img src="icons/upload.svg" alt=""><strong>拖入实验数据，或点击选择文件</strong><span>ZIP 内放置本次实验的 PNG / JPG / BMP / TIFF 序列</span><span>最多 2,000 帧 · 解压后不超过 512 MB</span><input type="file" id="datasetUpload" accept=".zip" hidden></label><p id="importStatus" role="status" class="hint">导入时创建独立文件夹；原始输入和各阶段输出分开管理。</p></section><section class="surface"><h2>工作空间结构</h2><ol class="preparation-list"><li><strong>原始输入</strong><p>保存本次实验输入；训练相关样本应单独命名并标识用途。</p></li><li><strong>阶段独立</strong><p>颗粒与火焰分析分别管理输出，保留各自的运行记录。</p></li><li><strong>可追溯记录</strong><p>参数、日志、结果和人工核验绑定同一工作空间。</p></li></ol></section></div><section class="surface dataset-library"><div class="section-heading"><h2>已有工作空间</h2><button class="text-button" id="reloadDatasets">刷新列表 ↻</button></div><div id="datasetGallery" class="workspace-compact-list"></div></section></div>
+    <div id="stageContext" class="stage-context" hidden><div><span id="stageKicker" class="eyebrow"></span><h2 id="stageContextTitle"></h2><p id="stageContextDescription"></p></div><span id="stageWorkspaceChip" class="soft-chip">未选择工作空间</span></div>
+    <div class="results-subnav" hidden><button data-route="results">文件与帧预览</button><button data-route="eval">质量评估</button><button data-route="compare">实验对比</button><button data-route="jobs">任务与日志</button></div>
+    <nav class="tabs">
+      <button data-tab="params">参数</button>
+      <button data-tab="jobs">任务 <span id="jobBadge" class="badge" hidden></span></button>
+      <button data-tab="results">结果</button>
+      <button data-tab="compare">对比</button>
+      <button data-tab="eval">评估</button>
+      <span class="spacer"></span>
+      <label class="toggle"><input type="checkbox" id="advancedToggle"><span>高级参数</span></label>
+      <button id="resetBtn" class="ghost">恢复默认</button>
+    </nav>
+
+    <div id="tab-params" class="tab">
+      <div class="params-toolbar">
+        <input id="paramSearch" type="text" placeholder="搜索参数名…比如 closure、assign_dist、阈值">
+        <span id="paramSearchCount" class="hint"></span>
+        <span class="spacer"></span>
+        <span id="paramDirtyCount" class="dirty-count" hidden></span>
+      </div>
+      <div id="paramGroups"></div>
+    </div>
+
+    <div id="tab-jobs" class="tab">
+      <div class="jobs-pane">
+        <div id="jobList" class="job-list"></div>
+        <div class="job-detail">
+          <div class="job-head">
+            <div>
+              <strong id="jobTitle">尚未选择任务</strong>
+              <div id="jobMeta" class="meta"></div>
+            </div>
+            <div class="job-actions">
+              <button id="reuseBtn" class="ghost" disabled>复用此参数</button>
+              <button id="cancelBtn" class="ghost" disabled>停止</button>
+              <button id="deleteBtn" class="ghost" disabled>删除</button>
+            </div>
+          </div>
+          <div class="progress"><div id="progressBar"></div></div>
+          <div id="stageTrack" class="stage-track"></div>
+          <div id="stageStats" class="stage-stats"></div>
+          <div class="log-head">
+            <span>运行日志</span>
+            <button id="copyLogBtn" class="mini">复制</button>
+          </div>
+          <pre id="logView" class="log"></pre>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-results" class="tab">
+      <div class="results-toolbar">
+        <label class="inline-label">查看任务
+          <select id="resultsJobSelect"></select>
+        </label>
+      </div>
+      <div class="results-pane">
+        <div class="file-pane">
+          <div class="file-head">
+            <button id="upDir" class="ghost">↑ 上一级</button>
+            <span id="currentPath" class="path">/</span>
+          </div>
+          <div id="fileList" class="file-list"></div>
+        </div>
+        <div class="preview-pane">
+          <div id="preview" class="preview-empty">选择一个文件预览</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-compare" class="tab">
+      <div class="compare-head">
+        <label class="inline-label">对比 A
+          <select id="compareJobA"></select>
+        </label>
+        <label class="inline-label">对比 B
+          <select id="compareJobB"></select>
+        </label>
+        <label class="toggle"><input type="checkbox" id="lockFrames" checked><span>同步帧序号</span></label>
+      </div>
+      <div id="compareSummary" class="meta" style="padding:0 18px 10px"></div>
+      <div id="paramDiff" class="param-diff"></div>
+      <div class="compare-grid">
+        <div class="compare-side" data-side="a">
+          <div class="file-head">
+            <button class="ghost up-dir">↑ 上一级</button>
+            <span class="path"></span>
+          </div>
+          <div class="file-list compact"></div>
+          <div class="preview-pane small">
+            <div class="preview-empty">选择一个文件预览</div>
+          </div>
+        </div>
+        <div class="compare-side" data-side="b">
+          <div class="file-head">
+            <button class="ghost up-dir">↑ 上一级</button>
+            <span class="path"></span>
+          </div>
+          <div class="file-list compact"></div>
+          <div class="preview-pane small">
+            <div class="preview-empty">选择一个文件预览</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-eval" class="tab">
+      <div class="eval-toolbar">
+        <label class="inline-label">评估任务
+          <select id="evalJobSelect"></select>
+        </label>
+        <button id="evalRefresh" class="ghost">重新计算</button>
+        <span id="evalHint" class="hint"></span>
+      </div>
+      <div id="evalContent" class="eval-content"></div>
+    </div>
+    <div id="tab-media" class="tab"><section class="surface"><div class="section-heading"><div><span class="eyebrow">ANALYSIS VIDEO</span><h2>数据集分析总览</h2></div><span class="soft-chip">逐帧结果自动生成</span></div><p class="muted">按原图顺序生成一段视频，叠加颗粒轮廓、运动轨迹、颗粒ID和微爆候选母子关系；已有火焰分析时保留火焰轮廓及独立 F ID，当前未建立粒火 ID 对应关系。</p><div class="media-toolbar"><label class="inline-label">分析任务<select id="mediaJob"></select></label><button class="ghost" id="refreshMedia">刷新视频</button><a id="mergedDownload" class="text-button" hidden download>下载当前视频 ↓</a></div><p id="overviewVideoStatus" class="muted" role="status"></p><video id="mergedPreview" controls preload="metadata" hidden></video><div class="media-toolbar"><label class="inline-label">查找视频<input id="mediaSearch" type="search" placeholder="输入轨迹ID或文件名"></label></div><div id="mediaFiles" class="media-files"><div class="empty-state">选择任务查看自动生成的总览。</div></div><details class="media-category"><summary>额外拼接视频（可选）</summary><p class="muted">如需额外拼接，在上方勾选2–8段视频。数据集总览无需手动勾选。</p><div class="media-toolbar"><label class="inline-label">输出帧率<select id="mergeFps"><option>15</option><option selected>30</option><option>60</option></select></label><button id="mergeVideos" class="primary" disabled>拼接选中视频</button><span id="mergeStatus" role="status" class="hint"></span></div></details></section></div>
+    <div id="tab-ai" class="tab"><div class="analysis-toolbar"><label class="inline-label">分析任务<select id="aiJob"></select></label><button id="analyzeJob" class="primary">筛查观测事件</button><button id="exportObservations" class="ghost" disabled>导出观测摘要 ↓</button><span class="soft-chip">规则筛查 · 人工核验</span></div><div class="ai-notice"><img src="icons/ai.svg" alt=""><div><strong>读出可见变化，给出回看时间段</strong><p>颗粒出现 / 消失 / 速度变化 → 火焰面积增加 / 减小 → 时间邻近匹配 → 前后帧核验。面积跳变与轨迹中断都是候选线索，不能直接作为燃烧异常、脱落或燃尽的证明。</p></div></div><section class="surface observation-summary"><span class="eyebrow">OBSERVATION BRIEF</span><h2>本次影像观测摘要</h2><p id="observationSummary">等待任务数据，不生成实验结论。</p><p class="hint">筛查口径：相对面积 / 速度变化 ≥ 50%；每类限量展示。新出现轨迹不含输入首帧，消失不含序列末帧。时间窗为关键帧前后各 3 帧。阈值用于初筛，需结合实验帧率判断。</p></section><section class="surface observation-matches"><div class="section-heading"><h2>颗粒 × 火焰 · 时间邻近匹配</h2><span class="soft-chip">时间关联 ≠ 因果关系</span></div><div id="eventMatches"><p class="muted">完成筛查后，显示时间相差不超过 3 帧的颗粒与火焰事件。</p></div></section><div class="analysis-grid"><section class="surface"><div class="section-heading"><h2>候选观测事件</h2><span id="eventCount" class="soft-chip">等待分析</span></div><div id="eventList"><div class="empty-state"><img src="icons/ai.svg" alt=""><h3>从一段真实实验开始</h3><p>选择已有分析产物的任务，筛查颗粒运动与火焰面积变化。没有输入数据时不展示模拟结论。</p></div></div></section><section class="surface evidence-panel"><span class="eyebrow">EVIDENCE FIRST</span><h2>事件证据与时间段回看</h2><div id="eventDetail"><p class="muted">选择左侧事件，查看帧号、前后观测窗口与核验建议。观察形态时可关注金属液滴、包络火焰、凝相产物与尾焰，系统尚未自动分类这些结构。</p></div></section></div></div>
+    <div id="tab-review" class="tab"><div class="analysis-toolbar"><label class="inline-label">核验任务<select id="reviewJob"></select></label><button id="loadReviews" class="ghost">加载核验记录</button><button class="primary" data-route="ai">前往候选事件</button></div><section class="surface"><div class="section-heading"><h2>人工核验记录</h2><span class="soft-chip">服务端持久保存</span></div><p class="muted">记录“确认异常 / 判为误报 / 待进一步确认”及纠错意见。核验记录不会直接修改掩膜或覆盖原始预测。</p><div id="reviewList" class="review-list"><div class="empty-state">先在 AI 辅助分析中选择事件并提交核验。</div></div></section></div>
+  </section>
+</main>
+<footer class="workspace-footer"><span>金属颗粒与气相燃烧智能分析</span><span>可追溯的影像分析</span></footer>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+<script src="report-format.js"></script>
+<script src="workspace.js"></script>
+</body>
+</html>

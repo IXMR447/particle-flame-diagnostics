@@ -1,0 +1,7 @@
+{
+  "code_root": "../code",
+  "data_root": "../data",
+  "python_exe": ".venv/Scripts/python.exe",
+  "host": "127.0.0.1",
+  "port": 8765
+}
