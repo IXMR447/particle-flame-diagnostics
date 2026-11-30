@@ -1,4 +1,16 @@
-# 颗粒与火焰智能诊断平台
+<p align="center">
+  <img src="docs/assets/yanxi-logo.svg" alt="焰析 Logo" width="320">
+</p>
+
+<h1 align="center">焰析 · 颗粒与火焰智能诊断平台</h1>
+
+<p align="center">
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.10+"></a>
+  <img src="https://img.shields.io/badge/Platform-Windows-0078D4" alt="运行平台 Windows">
+  <a href="https://github.com/ultralytics/ultralytics"><img src="https://img.shields.io/badge/Vision-YOLO-111F68" alt="视觉模型 YOLO"></a>
+  <a href="https://www.deepseek.com/"><img src="https://img.shields.io/badge/AI-DeepSeek-4D6BFE" alt="AI DeepSeek"></a>
+  <img src="https://img.shields.io/badge/Deployment-Local-287D5A" alt="本地部署">
+</p>
 
 面向燃烧实验图像序列的本地网页分析工具，集成颗粒追踪、微爆候选筛查、火焰分割和 AI 证据解读。
 
