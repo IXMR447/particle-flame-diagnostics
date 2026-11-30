@@ -1,38 +1,91 @@
 # 颗粒与火焰智能诊断平台
 
-面向实验图像序列的本地网页分析平台：颗粒分割与跨帧追踪、微爆候选筛查、专用火焰分割与追踪、结果视频合并，以及 DeepSeek 辅助证据分析。
+面向燃烧实验图像序列的本地网页分析工具，集成颗粒追踪、微爆候选筛查、火焰分割和 AI 证据解读。
 
-## 安装与运行
+[快速开始](#快速开始) · [模型与数据](#模型与数据) · [开发与测试](#开发与测试) · [文档](#文档)
 
-1. Windows 安装 Python 3.10 以上，建议 3.11。
-2. 首次运行 `install.bat` 安装依赖，需要联网。
-3. 将颗粒模型 `best20.pt`、火焰模型 `flame_seg_new_best.pt` 放入 `platform/models/`。
-4. 运行 `start.bat`，浏览器打开 http://127.0.0.1:8765 。
-5. 在网页导入实验图像序列并创建工作空间，选择对应模型运行分析。
+## 主要功能
 
-本仓库保存源码、测试、启动脚本与说明，不包含模型、实验数据、历史结果、虚拟环境或 API 密钥。两个模型和示例见单独交接的轻量压缩包；模型文件名无需改为 best.pt。
+| 功能 | 输出 |
+| --- | --- |
+| 颗粒检测与追踪 | 实例轮廓、颗粒 ID、轨迹与测量数据 |
+| 微爆候选筛查 | 母颗粒消失与邻近新颗粒的时空关联证据 |
+| 火焰分割与追踪 | 火焰轮廓、独立 F ID、逐帧面积 |
+| 结果回看 | 叠加视频、CSV、关键帧与人工核验记录 |
+| DeepSeek 辅助分析 | 分节报告、支持证据、替代解释与核验建议 |
 
-当前颗粒追踪和专用火焰流程不依赖 SAM；旧版 SAM 路径需要另行提供对应权重。历史文档中涉及旧版全流程的操作，以本 README 为准。
+技术栈：Python、Ultralytics/PyTorch、OpenCV、原生 HTML/CSS/JavaScript。当前主要面向 Windows 本地运行，支持 CPU，CUDA 可选。
 
-DeepSeek 辅助分析需在网页配置自己的 API Key；不配置仍可运行本地模型功能。密钥按 Windows 当前账户加密保存，不应提交到 GitHub。
+## 快速开始
 
-## 证据边界
+准备 Python 3.10+（建议 3.11）、Git，以及首次安装所需的网络连接。
 
-- 颗粒追踪使用位置、面积、颜色、IoU 等多线索关联。ID 消失后出现多个新 ID 只构成微爆候选，需逐帧核验。
-- 专用火焰模型使用 YOLO 实例分割与 ByteTrack；火焰 F ID 和颗粒 P ID 独立，未验证一一对应或耦合因果关系。
-- 交接包中的31张火焰图为不连续、参与过训练的标注抽样，只用于流程演示，不能作为独立准确率测试。
-- 动力学分析需确认实验帧率和空间标定，视频播放速度不代表实验时间。
-- AI 报告区分测量事实、支持证据、替代解释和数据限制，辅助核查，不自动确证物理机理。
+```powershell
+git clone https://github.com/IXMR447/particle-flame-diagnostics.git
+cd particle-flame-diagnostics
+.\install.bat
+```
 
-## 开发与检查
+将下表中的两个模型放入 `platform/models/`，再启动：
 
-`platform/web/` 网页；`platform/engine/` 分析和视频处理；`platform/server.py` 本地接口；`code/` 原始算法；`platform/deepseek_client.py` AI 接口与提示词。
+```powershell
+.\start.bat
+```
+
+打开 [本地网页](http://127.0.0.1:8765)，导入图像序列 ZIP → 创建工作空间 → 选择对应模型 → 运行分析 → 查看数据与视频。支持 BMP、PNG、JPG/JPEG、TIF/TIFF；请保留原始帧号与顺序。
+
+私有仓库需先获得访问权限。端口在 `platform/config.json` 配置，关闭启动窗口即停止服务。
+
+## 模型与数据
+
+| 文件 | 用途 | 获取方式 |
+| --- | --- | --- |
+| `best20.pt` | 颗粒实例分割 | 项目负责人提供的轻量交接包 |
+| `flame_seg_new_best.pt` | 专用火焰实例分割 | 同上 |
+
+仓库仅包含源码和文档；模型、数据、历史结果与密钥不入库。交接包另含42张颗粒示例和31张火焰抽样图。当前两条专用流程不需要 SAM，旧版 SAM 路径需另备权重。
+
+DeepSeek 为可选功能：在网页配置自己的 API Key 后使用；未配置不影响本地检测、追踪和视频生成。密钥按 Windows 当前账户加密保存。
+
+## 使用限制
+
+- 微爆输出为候选，ID 消失与新 ID 集中出现仍需人工核验，AI 报告不代替物理确证。
+- 颗粒 P ID 与火焰 F ID 独立，尚未验证一一对应或耦合因果关系。
+- 31张火焰示例为不连续且参与过训练的抽样，仅演示流程；独立评估需新增测试数据，连续追踪需完整原始帧。
+- 定量动力学需确认采集帧率与空间标定；结果视频播放速度不代表实验时间。
+
+## 开发与测试
+
+```text
+platform/
+├── server.py           本地接口
+├── web/                网页与报告排版
+├── engine/             分析与视频处理
+├── deepseek_client.py  AI 接口与提示词
+└── test_*              自动化测试
+code/                   原始算法模块
+```
+
+安装依赖后运行：
 
 ```powershell
 python -m unittest discover -s platform -p "test_*.py"
 node --test platform/test_report_format.cjs
 ```
 
-Node 仅用于前端格式测试，不是运行必需依赖。
-`platform/pack_handoff.py` 依赖完整工作目录中未提交的两组示例数据，单独克隆源码无法直接重建交接包。
-更多方法和限制见《颗粒微爆分析说明.md》《新火焰模型接入说明.md》《海报与网站功能核对.md》。
+Node 仅用于前端格式测试。`platform/pack_handoff.py` 用于从完整工作目录构建交接包，依赖未入库的示例数据。
+
+## 文档
+
+- [颗粒与微爆分析](颗粒微爆分析说明.md)
+- [火焰模型接入及数据限制](新火焰模型接入说明.md)
+- [结果视频说明](结果视频说明.md)
+- [网站与海报功能核对](海报与网站功能核对.md)
+
+历史说明与当前入口不一致时，以本 README 为准。启动失败先看终端日志；模型或结果问题可在 [Issues](https://github.com/IXMR447/particle-flame-diagnostics/issues) 提交复现步骤、环境和脱敏日志，代码修改通过 PR 提交。
+
+## 许可与致谢
+
+项目尚未声明统一的根目录许可证；颗粒模块附有 [MIT 许可](code/01_颗粒检测与追踪/LICENSE.md)，不代表全部代码和模型均适用 MIT。依赖及素材遵循各自许可，图标与品牌来源见 [素材说明](platform/web/icons/ASSET-SOURCES.md) 和 [图标许可](platform/web/icons/LICENSE)。
+
+感谢 [Ultralytics](https://github.com/ultralytics/ultralytics)、[PyTorch](https://github.com/pytorch/pytorch)、[OpenCV](https://github.com/opencv/opencv) 与 [DeepSeek](https://www.deepseek.com/)。
